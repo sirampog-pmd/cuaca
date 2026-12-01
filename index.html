@@ -1,0 +1,1201 @@
+<!DOCTYPE html>
+<html lang="id" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Monitoring Curah Hujan Kecamatan Sirampog</title>
+	<link rel="icon" type="image/svg+xml" href="https://kaligiri-maju.com/favicon.png">
+    
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        mono: ['JetBrains Mono', 'monospace'],
+                    },
+                    colors: {
+                        slate: {
+                            850: '#151e32',
+                            900: '#0f172a',
+                            950: '#080c17',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+    <!-- Leaflet.js CSS & JS -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Phosphor Icons -->
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+    <style>
+        /* Custom Glassmorphism & Scrollbar */
+        body {
+            background-color: #080c17;
+            background-image: 
+                radial-gradient(at 0% 0%, rgba(14, 165, 233, 0.14) 0px, transparent 50%),
+                radial-gradient(at 100% 0%, rgba(99, 102, 241, 0.12) 0px, transparent 50%),
+                radial-gradient(at 50% 100%, rgba(16, 185, 129, 0.08) 0px, transparent 50%);
+            background-attachment: fixed;
+            color: #f8fafc;
+        }
+
+        .glass-card {
+            background: rgba(15, 23, 42, 0.65);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.35);
+            transition: transform 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+        }
+
+        .glass-card:hover {
+            border-color: rgba(56, 189, 248, 0.3);
+        }
+
+        /* Pulse animation for tipping bucket hit */
+        @keyframes pulseFlash {
+            0% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0.7); border-color: rgba(56, 189, 248, 0.9); }
+            70% { box-shadow: 0 0 0 12px rgba(56, 189, 248, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(56, 189, 248, 0); }
+        }
+
+        .tip-flash {
+            animation: pulseFlash 0.8s ease-out;
+        }
+
+        /* Leaflet Dark Map Customization */
+        .leaflet-container {
+            background: #0f172a !important;
+            border-radius: 0.75rem;
+            z-index: 10;
+        }
+        .leaflet-popup-content-wrapper, .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.95) !important;
+            color: #f8fafc !important;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            backdrop-filter: blur(10px);
+        }
+        .leaflet-control-attribution {
+            background: rgba(15, 23, 42, 0.7) !important;
+            color: #94a3b8 !important;
+        }
+        .leaflet-control-attribution a {
+            color: #38bdf8 !important;
+        }
+
+        /* Custom Marker Pulse */
+        .marker-pin {
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            border: 3px solid #ffffff;
+            box-shadow: 0 0 12px rgba(0,0,0,0.6);
+            position: relative;
+        }
+        .marker-ping {
+            position: absolute;
+            top: -6px;
+            left: -6px;
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            animation: ping 1.8s cubic-bezier(0, 0, 0.2, 1) infinite;
+            opacity: 0.75;
+        }
+        @keyframes ping {
+            75%, 100% {
+                transform: scale(1.8);
+                opacity: 0;
+            }
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: rgba(15, 23, 42, 0.4);
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(100, 116, 139, 0.5);
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: rgba(148, 163, 184, 0.8);
+        }
+		
+        .leaflet-container {
+            background: #0f172a !important;
+            border-radius: 0.75rem;
+            z-index: 10;
+        }
+        
+        .dark-map-tiles {
+            filter: invert(100%) hue-rotate(180deg) brightness(92%) contrast(90%) saturate(85%);
+        }
+    </style>
+</head>
+<body class="min-h-screen antialiased selection:bg-sky-500 selection:text-white pb-10">
+
+    <!-- Toast Notification Container (Replaces alert/confirm) -->
+    <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none px-4 sm:px-0"></div>
+
+    <!-- Custom Modal Confirmation for Reset -->
+    <div id="reset-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/80 backdrop-blur-sm p-4">
+        <div class="glass-card rounded-2xl max-w-md w-full p-6 border border-slate-700/80 transform transition-all">
+            <div class="flex items-center gap-3 text-amber-400 mb-3">
+                <div class="p-2.5 rounded-xl bg-amber-500/15 border border-amber-500/30">
+                    <i class="ph-fill ph-warning-circle text-2xl"></i>
+                </div>
+                <h3 class="text-lg font-bold text-white">Reset Akumulasi Harian?</h3>
+            </div>
+            <p class="text-sm text-slate-300 leading-relaxed mb-6">
+                Tindakan ini akan mengatur ulang hitungan <span class="text-white font-semibold">Akumulasi Harian (mm)</span> dan <span class="text-white font-semibold">Total Jungkitan</span> kembali ke 0.0 mm pada pos pantau aktif. Log historis tetap tersimpan di tabel.
+            </p>
+            <div class="flex items-center justify-end gap-3">
+                <button onclick="closeResetModal()" class="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:text-white bg-slate-800/80 hover:bg-slate-700 transition cursor-pointer">
+                    Batal
+                </button>
+                <button onclick="confirmResetData()" class="px-4 py-2.5 rounded-xl text-sm font-semibold text-white bg-rose-600 hover:bg-rose-500 shadow-lg shadow-rose-600/25 transition cursor-pointer flex items-center gap-2">
+                    <i class="ph ph-arrow-counter-clockwise"></i> Ya, Reset Data
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 space-y-6">
+
+        <!-- 1. HEADER DASHBOARD -->
+        <header class="glass-card rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+            <div class="flex items-start sm:items-center gap-4">
+                <div class="p-3.5 rounded-2xl bg-gradient-to-br from-sky-500/20 to-indigo-600/20 border border-sky-400/30 text-sky-400 shrink-0 shadow-inner">
+                    <i class="ph-duotone ph-cloud-rain text-3xl sm:text-4xl"></i>
+                </div>
+                <div>
+                    <div class="flex flex-wrap items-center gap-2.5">
+                        <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-white">
+                            Sistem Monitoring Curah Hujan Realtime
+                        </h1>
+                        <!-- Status Koneksi Server / MQTT -->
+                        <span id="connection-badge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30">
+                            <span class="relative flex h-2 w-2">
+                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+                                <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
+                            </span>
+                            LIVE - Terhubung (MQTT)
+                        </span>
+                    </div>
+                    <p class="text-xs sm:text-sm text-slate-400 mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+                        <span>Telemetri Hidrologi & Peringatan Dini Otomatis</span>
+                        <span class="hidden sm:inline text-slate-600">•</span>
+                        <span class="inline-flex items-center gap-1.5 text-slate-300 font-mono text-xs bg-slate-800/70 px-2 py-0.5 rounded-md border border-slate-700/60">
+                            <i class="ph ph-clock text-sky-400"></i>
+                            <span id="digital-clock">00:00:00 WIB</span>
+                        </span>
+                    </p>
+                </div>
+            </div>
+
+            <!-- Action Controls -->
+            <div class="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-2 lg:pt-0 border-t lg:border-t-0 border-slate-800">
+                <!-- Selector Pos Aktif -->
+                <div class="relative flex-1 sm:flex-initial">
+                    <select id="station-selector" onchange="changeActiveStation(this.value)" class="w-full sm:w-auto appearance-none bg-slate-900/90 border border-slate-700 hover:border-sky-500/50 text-slate-200 text-xs sm:text-sm font-medium rounded-xl pl-3.5 pr-9 py-2.5 focus:outline-none focus:ring-2 focus:ring-sky-500/40 transition cursor-pointer">
+                        <option value="POS-01">📍 Pos 01 - Kantor Kecamatan</option>
+                        <option value="POS-02">📍 Pos 02 - Desa Sridadi</option>
+                        <option value="POS-03">📍 Pos 03 - Desa Dawuhan</option>
+                    </select>
+                    <i class="ph ph-caret-down absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none"></i>
+                </div>
+
+                <!-- Tombol Simulasi Auto Stream -->
+                <button id="btn-auto-sim" onclick="toggleAutoSimulation()" class="px-3.5 py-2.5 rounded-xl text-xs sm:text-sm font-medium bg-slate-800/90 hover:bg-slate-700/90 text-slate-200 border border-slate-700 transition flex items-center gap-2 cursor-pointer" title="Jalankan simulasi hujan otomatis berkala">
+                    <i id="auto-sim-icon" class="ph-fill ph-play text-emerald-400"></i>
+                    <span id="auto-sim-text">Auto Hujan: OFF</span>
+                </button>
+
+                <!-- Tombol Simulasi Hujan (Test Tipping) -->
+                <button onclick="simulateTippingPulse()" class="flex-1 sm:flex-initial px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-white bg-gradient-to-r from-sky-500 to-blue-600 hover:from-sky-400 hover:to-blue-500 active:scale-[0.98] shadow-lg shadow-sky-500/25 transition flex items-center justify-center gap-2 cursor-pointer">
+                    <i class="ph-bold ph-drop"></i>
+                    <span>Simulasi Hujan (Test Tipping)</span>
+                </button>
+
+                <!-- Tombol Reset Akumulasi Harian -->
+                <button onclick="openResetModal()" class="p-2.5 rounded-xl text-slate-300 hover:text-rose-400 bg-slate-800/80 hover:bg-rose-500/15 border border-slate-700 hover:border-rose-500/40 transition cursor-pointer" title="Reset Akumulasi Harian">
+                    <i class="ph-bold ph-arrow-counter-clockwise text-lg"></i>
+                </button>
+            </div>
+        </header>
+
+        <!-- BANNER STATUS PERINGATAN DINI DINAMIS -->
+        <div id="alert-banner" class="glass-card rounded-2xl p-4 border-l-4 border-l-emerald-500 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-300">
+            <div class="flex items-start sm:items-center gap-3.5">
+                <div id="alert-icon-box" class="p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0">
+                    <i id="alert-icon" class="ph-fill ph-shield-check text-2xl"></i>
+                </div>
+                <div>
+                    <div class="flex items-center gap-2">
+                        <span id="alert-level-badge" class="px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30">
+                            STATUS: NORMAL / AMAN
+                        </span>
+                        <span id="alert-station-label" class="text-xs text-slate-400 font-medium">Pos 01 - Kantor Kecamatan</span>
+                    </div>
+                    <p id="alert-message" class="text-sm text-slate-200 mt-1 font-medium">
+                        Kondisi cuaca terpantau kondusif. Akumulasi dan intensitas curah hujan masih berada di bawah ambang batas waspada (20 mm).
+                    </p>
+                </div>
+            </div>
+            <div class="flex items-center gap-3 sm:text-right shrink-0 pl-11 sm:pl-0">
+                <div>
+                    <div class="text-[11px] uppercase tracking-wider text-slate-400">Ambang Waspada / Siaga</div>
+                    <div class="text-xs sm:text-sm font-mono font-semibold text-slate-200">20.0 mm / 50.0 mm</div>
+                </div>
+            </div>
+        </div>
+
+        <!-- 2. KARTU METRIK UTAMA (4 KOLOM) -->
+        <section class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 sm:gap-5">
+            
+            <!-- Card 1: Curah Hujan Saat Ini / Intensitas (mm/jam) -->
+            <div id="card-intensity" class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Intensitas Saat Ini</p>
+                        <div class="flex items-baseline gap-1.5 mt-2">
+                            <span id="metric-intensity" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight font-mono">4.2</span>
+                            <span class="text-sm font-medium text-slate-400">mm/jam</span>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/20">
+                        <i class="ph-duotone ph-cloud-drizzle text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between">
+                    <span class="text-xs text-slate-400">Kategori BMKG:</span>
+                    <span id="intensity-badge" class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/30">
+                        Hujan Ringan
+                    </span>
+                </div>
+            </div>
+
+            <!-- Card 2: Akumulasi Curah Hujan Harian (mm) -->
+            <div id="card-accumulation" class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Akumulasi Harian</p>
+                        <div class="flex items-baseline gap-1.5 mt-2">
+                            <span id="metric-accumulation" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight font-mono">12.4</span>
+                            <span class="text-sm font-medium text-slate-400">mm</span>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-indigo-500/15 text-indigo-400 border border-indigo-500/20">
+                        <i class="ph-duotone ph-waves text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-800/80">
+                    <div class="flex items-center justify-between text-xs mb-1.5">
+                        <span class="text-slate-400">Menuju Batas Siaga (50 mm)</span>
+                        <span id="accumulation-percent" class="font-mono font-semibold text-indigo-300">24.8%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="accumulation-bar" class="h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-500" style="width: 24.8%"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Card 3: Total Jungkitan / Pulsa Tipping Bucket -->
+            <div id="card-tips" class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Total Jungkitan Sensor</p>
+                        <div class="flex items-baseline gap-2 mt-2">
+                            <span id="metric-tips" class="text-3xl sm:text-4xl font-extrabold text-white tracking-tight font-mono">62</span>
+                            <span class="text-sm font-medium text-slate-400">pulsa tip</span>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-cyan-500/15 text-cyan-400 border border-cyan-500/20">
+                        <i class="ph-duotone ph-funnel text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400">Kalibrasi Resolusi:</span>
+                    <span class="font-mono font-semibold text-cyan-300 bg-cyan-500/10 px-2 py-0.5 rounded border border-cyan-500/20">
+                        1 tip = 0.2 mm
+                    </span>
+                </div>
+            </div>
+
+            <!-- Card 4: Status Perangkat Lapangan -->
+            <div id="card-device" class="glass-card rounded-2xl p-5 flex flex-col justify-between relative overflow-hidden">
+                <div class="flex items-start justify-between gap-2">
+                    <div>
+                        <p class="text-xs font-medium uppercase tracking-wider text-slate-400">Telemetri Perangkat</p>
+                        <div class="flex items-center gap-3 mt-2">
+                            <div class="flex items-baseline gap-1">
+                                <span id="metric-voltage" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 font-mono">12.8</span>
+                                <span class="text-xs font-medium text-slate-400">V</span>
+                            </div>
+                            <span class="text-slate-700">|</span>
+                            <div class="flex items-baseline gap-1">
+                                <span id="metric-signal" class="text-xl sm:text-2xl font-bold text-sky-400 font-mono">-64</span>
+                                <span class="text-xs font-medium text-slate-400">dBm</span>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
+                        <i class="ph-duotone ph-solar-panel text-2xl"></i>
+                    </div>
+                </div>
+                <div class="mt-4 pt-3 border-t border-slate-800/80 flex items-center justify-between text-xs">
+                    <span class="text-slate-400 flex items-center gap-1">
+                        <i class="ph-fill ph-battery-charging text-emerald-400"></i> Solar Charging
+                    </span>
+                    <span class="text-slate-300 font-mono">Update: <span id="last-updated-time" class="text-white font-semibold">Baru saja</span></span>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 3 & 4. GRAFIK TREN CURAH HUJAN & PETA SEBARAN POS PANTAU -->
+        <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+            
+            <!-- Grafik Tren Curah Hujan Realtime (Chart.js) - 7 Kolom -->
+            <div class="lg:col-span-7 glass-card rounded-2xl p-5 flex flex-col">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <i class="ph-duotone ph-chart-line-up text-sky-400 text-xl"></i>
+                            Grafik Tren Curah Hujan Realtime
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Perbandingan intensitas hujan (mm/jam) dan akumulasi kumulatif (mm)</p>
+                    </div>
+                    
+                    <!-- Filter Rentang Waktu -->
+                    <div class="inline-flex p-1 rounded-xl bg-slate-900/90 border border-slate-800 self-start sm:self-auto">
+                        <button onclick="switchChartRange('1h')" id="btn-range-1h" class="range-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow transition cursor-pointer">
+                            1 Jam
+                        </button>
+                        <button onclick="switchChartRange('24h')" id="btn-range-24h" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
+                            24 Jam
+                        </button>
+                        <button onclick="switchChartRange('7d')" id="btn-range-7d" class="range-btn px-3 py-1.5 rounded-lg text-xs font-medium text-slate-400 hover:text-white transition cursor-pointer">
+                            7 Hari
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Responsive Canvas Wrapper -->
+                <div class="relative w-full h-72 sm:h-80 flex-1">
+                    <canvas id="rainfallChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Peta Sebaran Pos Pantau (Leaflet.js) - 5 Kolom -->
+            <div class="lg:col-span-5 glass-card rounded-2xl p-5 flex flex-col">
+                <div class="flex items-start justify-between gap-2 mb-3">
+                    <div>
+                        <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                            <i class="ph-duotone ph-map-pin-area text-emerald-400 text-xl"></i>
+                            Peta Sebaran Pos Pantau
+                        </h2>
+                        <p class="text-xs text-slate-400 mt-0.5">Klik marker pos untuk melihat detail telemetri</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg text-xs font-medium bg-slate-800 text-slate-300 border border-slate-700">
+                        3 Pos Aktif
+                    </span>
+                </div>
+
+                <!-- Map Container -->
+                <div id="rain-map" class="w-full h-64 sm:h-72 rounded-xl border border-slate-700/70 overflow-hidden flex-1"></div>
+
+                <!-- Legenda Warna Status Peta -->
+                <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-emerald-400 inline-block"></span> Cerah / Berawan
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-sky-400 inline-block"></span> Hujan Ringan
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span> Hujan Sedang
+                    </div>
+                    <div class="flex items-center gap-1.5">
+                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500 inline-block"></span> Lebat / Siaga
+                    </div>
+                </div>
+            </div>
+
+        </section>
+
+        <!-- 5. TABEL LOG DATA SENSOR TERBARU & EKSPOR CSV -->
+        <section class="glass-card rounded-2xl p-5">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4">
+                <div>
+                    <h2 class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                        <i class="ph-duotone ph-list-bullets text-indigo-400 text-xl"></i>
+                        Log Pencatatan Pulsa Sensor Realtime
+                    </h2>
+                    <p class="text-xs text-slate-400 mt-0.5">Riwayat paket data masuk dari mikrokontroler ESP32 via broker MQTT</p>
+                </div>
+
+                <div class="flex items-center gap-2.5">
+                    <span id="log-count-badge" class="text-xs font-mono text-slate-400 bg-slate-900/80 px-3 py-2 rounded-xl border border-slate-800">
+                        Menampilkan 8 entri terbaru
+                    </span>
+                    <button onclick="exportLogsToCSV()" class="px-4 py-2 rounded-xl text-xs sm:text-sm font-semibold text-emerald-300 bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/30 transition flex items-center gap-2 cursor-pointer">
+                        <i class="ph-bold ph-download-simple"></i>
+                        <span>Ekspor CSV</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Responsive Table -->
+            <div class="overflow-x-auto rounded-xl border border-slate-800/90">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-900/90 text-slate-400 text-[11px] uppercase tracking-wider border-b border-slate-800">
+                            <th class="py-3.5 px-4 font-semibold">Waktu (WIB)</th>
+                            <th class="py-3.5 px-4 font-semibold">ID & Nama Pos</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">Jumlah Tip</th>
+                            <th class="py-3.5 px-4 font-semibold text-right">Tambahan (mm)</th>
+                            <th class="py-3.5 px-4 font-semibold text-right">Akumulasi (mm)</th>
+                            <th class="py-3.5 px-4 font-semibold text-center">Kategori Intensitas</th>
+                        </tr>
+                    </thead>
+                    <tbody id="sensor-log-tbody" class="divide-y divide-slate-800/60 text-xs sm:text-sm">
+                        <!-- Diisi secara dinamis oleh JavaScript -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </div>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // ==========================================
+        // 1. STATE & DATA DUMMY AWAL YANG REALISTIS
+        // ==========================================
+        const TIP_MM_RESOLUTION = 0.2; // 1 jungkitan bucket = 0.2 mm
+        const WARNING_THRESHOLD = 20.0; // Ambang Waspada (mm)
+        const DANGER_THRESHOLD = 50.0;  // Ambang Siaga (mm)
+
+        let activeStationId = 'POS-01';
+        let currentChartRange = '1h';
+        let autoSimInterval = null;
+        let isAutoSimRunning = false;
+
+        // Data Master Pos Pantau
+        const stations = {
+            'POS-01': {
+                id: 'POS-01',
+                name: 'Pos 01 - Kantor Kecamatan',
+                coords: [-7.204107230739055, 109.06267100356337],  
+                intensity: 4.2,       // mm/jam
+                accumulation: 12.4,   // mm harian
+                tips: 62,             // jumlah pulsa tip
+                voltage: 12.8,        // Voltase baterai/solar
+                signal: -64,          // RSSI dBm
+                lastUpdate: 'Baru saja'
+            },
+            'POS-02': {
+                id: 'POS-02',
+                name: 'Pos 02 - Desa Sridadi',
+                coords: [-7.216956684565651, 109.09823829471596],  
+                intensity: 14.6,
+                accumulation: 26.8,
+                tips: 134,
+                voltage: 12.4,
+                signal: -72,
+                lastUpdate: '1 menit lalu'
+            },
+            'POS-03': {
+                id: 'POS-03',
+                name: 'Pos 03 - Desa Dawuhan',
+                coords: [-7.236895735199801, 109.11940516513464],  
+                intensity: 0.0,
+                accumulation: 3.2,
+                tips: 16,
+                voltage: 13.1,
+                signal: -59,
+                lastUpdate: 'Baru saja'
+            }
+        };
+
+        // Dataset Grafik untuk Berbagai Rentang Waktu
+        const chartDatasets = {
+            '1h': {
+                labels: ['14:05', '14:10', '14:15', '14:20', '14:25', '14:30', '14:35', '14:40', '14:45', '14:50', '14:55'],
+                intensity: [1.2, 2.4, 2.4, 3.6, 4.8, 6.0, 4.8, 3.6, 4.8, 3.6, 4.2],
+                accumulation: [7.6, 8.0, 8.4, 9.0, 9.8, 10.6, 11.2, 11.6, 12.0, 12.2, 12.4]
+            },
+            '24h': {
+                labels: ['00:00', '03:00', '06:00', '09:00', '12:00', '15:00', '18:00', '21:00', 'Sekarang'],
+                intensity: [0.0, 0.4, 1.8, 0.0, 3.2, 5.4, 2.1, 3.8, 4.2],
+                accumulation: [0.0, 0.6, 2.4, 2.4, 5.6, 8.8, 10.2, 11.8, 12.4]
+            },
+            '7d': {
+                labels: ['Rab', 'Kam', 'Jum', 'Sab', 'Min', 'Sen', 'Hari Ini'],
+                intensity: [8.4, 18.2, 4.5, 0.0, 12.0, 22.4, 4.2],
+                accumulation: [14.2, 34.8, 8.6, 0.0, 19.4, 41.2, 12.4]
+            }
+        };
+
+        // Log Sensor Awal
+        let sensorLogs = [
+            { time: '14:55:12', stationId: 'POS-01', stationName: 'Pos 01 - Kantor Kecamatan', tips: 2, addedMm: 0.4, totalMm: 12.4, intensity: 4.2 },
+            { time: '14:52:40', stationId: 'POS-02', stationName: 'Pos 02 - Desa Sridadi', tips: 5, addedMm: 1.0, totalMm: 26.8, intensity: 14.6 },
+            { time: '14:48:19', stationId: 'POS-01', stationName: 'Pos 01 - Kantor Kecamatan', tips: 1, addedMm: 0.2, totalMm: 12.0, intensity: 3.6 },
+            { time: '14:41:05', stationId: 'POS-02', stationName: 'Pos 02 - Desa Sridadi', tips: 6, addedMm: 1.2, totalMm: 25.8, intensity: 13.8 },
+            { time: '14:35:50', stationId: 'POS-01', stationName: 'Pos 01 - Kantor Kecamatan', tips: 3, addedMm: 0.6, totalMm: 11.8, intensity: 4.8 },
+            { time: '14:28:11', stationId: 'POS-01', stationName: 'Pos 01 - Kantor Kecamatan', tips: 3, addedMm: 0.6, totalMm: 11.2, intensity: 6.0 },
+            { time: '14:15:03', stationId: 'POS-03', stationName: 'Pos 03 - Desa Dawuhan', tips: 1, addedMm: 0.2, totalMm: 3.2, intensity: 1.2 },
+            { time: '14:04:47', stationId: 'POS-02', stationName: 'Pos 02 - Desa Sridadi', tips: 4, addedMm: 0.8, totalMm: 24.6, intensity: 11.4 }
+        ];
+
+        // ==========================================
+        // 2. HELPER KATEGORI CURAH HUJAN (STANDAR BMKG)
+        // ==========================================
+        function getRainCategory(intensityMmPerHour) {
+            if (intensityMmPerHour <= 0.1) {
+                return {
+                    label: 'Berawan / Kering',
+                    badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30',
+                    colorHex: '#34d399'
+                };
+            } else if (intensityMmPerHour <= 5.0) {
+                return {
+                    label: 'Hujan Ringan',
+                    badgeClass: 'bg-sky-500/20 text-sky-300 border-sky-500/30',
+                    colorHex: '#38bdf8'
+                };
+            } else if (intensityMmPerHour <= 10.0) {
+                return {
+                    label: 'Hujan Sedang',
+                    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/30',
+                    colorHex: '#fbbf24'
+                };
+            } else if (intensityMmPerHour <= 20.0) {
+                return {
+                    label: 'Hujan Lebat',
+                    badgeClass: 'bg-orange-500/20 text-orange-300 border-orange-500/30',
+                    colorHex: '#fb923c'
+                };
+            } else {
+                return {
+                    label: 'Hujan Sangat Lebat',
+                    badgeClass: 'bg-rose-500/20 text-rose-300 border-rose-500/30',
+                    colorHex: '#f43f5e'
+                };
+            }
+        }
+
+        // ==========================================
+        // 3. JAM DIGITAL REALTIME
+        // ==========================================
+        function updateDigitalClock() {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('id-ID', {
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: false
+            }).replace(/\./g, ':');
+            document.getElementById('digital-clock').textContent = `${timeStr} WIB`;
+        }
+        setInterval(updateDigitalClock, 1000);
+        updateDigitalClock();
+
+        // ==========================================
+        // 4. INISIALISASI CHART.JS
+        // ==========================================
+        let rainfallChart = null;
+
+        function initChart() {
+            const ctx = document.getElementById('rainfallChart').getContext('2d');
+            
+            // Gradient Fill untuk Intensitas
+            const gradientIntensity = ctx.createLinearGradient(0, 0, 0, 300);
+            gradientIntensity.addColorStop(0, 'rgba(56, 189, 248, 0.45)');
+            gradientIntensity.addColorStop(1, 'rgba(56, 189, 248, 0.0)');
+
+            const initialData = chartDatasets[currentChartRange];
+
+            rainfallChart = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: [...initialData.labels],
+                    datasets: [
+                        {
+                            type: 'line',
+                            label: 'Intensitas (mm/jam)',
+                            data: [...initialData.intensity],
+                            borderColor: '#38bdf8',
+                            backgroundColor: gradientIntensity,
+                            borderWidth: 2.5,
+                            pointBackgroundColor: '#0f172a',
+                            pointBorderColor: '#38bdf8',
+                            pointBorderWidth: 2,
+                            pointRadius: 4,
+                            pointHoverRadius: 6,
+                            tension: 0.35,
+                            fill: true,
+                            yAxisID: 'y'
+                        },
+                        {
+                            type: 'bar',
+                            label: 'Akumulasi (mm)',
+                            data: [...initialData.accumulation],
+                            backgroundColor: 'rgba(99, 102, 241, 0.45)',
+                            hoverBackgroundColor: 'rgba(99, 102, 241, 0.7)',
+                            borderColor: 'rgba(129, 140, 248, 0.8)',
+                            borderWidth: 1,
+                            borderRadius: 6,
+                            barPercentage: 0.55,
+                            yAxisID: 'y1'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    interaction: {
+                        mode: 'index',
+                        intersect: false,
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                            align: 'end',
+                            labels: {
+                                color: '#cbd5e1',
+                                font: { family: 'Inter', size: 12, weight: '500' },
+                                usePointStyle: true,
+                                boxWidth: 8
+                            }
+                        },
+                        tooltip: {
+                            backgroundColor: 'rgba(15, 23, 42, 0.95)',
+                            titleColor: '#f8fafc',
+                            bodyColor: '#cbd5e1',
+                            borderColor: 'rgba(148, 163, 184, 0.25)',
+                            borderWidth: 1,
+                            padding: 10,
+                            cornerRadius: 10
+                        }
+                    },
+                    scales: {
+                        x: {
+                            grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                            ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } }
+                        },
+                        y: {
+                            type: 'linear',
+                            display: true,
+                            position: 'left',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Intensitas (mm/jam)',
+                                color: '#38bdf8',
+                                font: { size: 11, weight: '600' }
+                            },
+                            grid: { color: 'rgba(148, 163, 184, 0.08)' },
+                            ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } }
+                        },
+                        y1: {
+                            type: 'linear',
+                            display: true,
+                            position: 'right',
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: 'Akumulasi (mm)',
+                                color: '#818cf8',
+                                font: { size: 11, weight: '600' }
+                            },
+                            grid: { drawOnChartArea: false },
+                            ticks: { color: '#94a3b8', font: { family: 'JetBrains Mono', size: 11 } }
+                        }
+                    }
+                }
+            });
+        }
+
+        function switchChartRange(range) {
+            currentChartRange = range;
+            
+            // Update styling tombol
+            document.querySelectorAll('.range-btn').forEach(btn => {
+                btn.classList.remove('bg-sky-500', 'text-white', 'shadow', 'font-semibold');
+                btn.classList.add('text-slate-400', 'font-medium');
+            });
+            const activeBtn = document.getElementById(`btn-range-${range}`);
+            activeBtn.classList.remove('text-slate-400', 'font-medium');
+            activeBtn.classList.add('bg-sky-500', 'text-white', 'shadow', 'font-semibold');
+
+            // Update data chart
+            const ds = chartDatasets[range];
+            rainfallChart.data.labels = [...ds.labels];
+            rainfallChart.data.datasets[0].data = [...ds.intensity];
+            rainfallChart.data.datasets[1].data = [...ds.accumulation];
+            rainfallChart.update();
+        }
+
+        // ==========================================
+        // 5. INISIALISASI PETA LEAFLET.JS
+        // ==========================================
+        let map = null;
+        let mapMarkers = {};
+
+        function createCustomMarkerIcon(colorHex) {
+            return L.divIcon({
+                className: 'custom-div-icon',
+                html: `
+                    <div class="marker-pin" style="background-color: ${colorHex};">
+                        <div class="marker-ping" style="background-color: ${colorHex};"></div>
+                    </div>
+                `,
+                iconSize: [22, 22],
+                iconAnchor: [11, 11],
+                popupAnchor: [0, -12]
+            });
+        }
+
+        function generatePopupHTML(st) {
+            const cat = getRainCategory(st.intensity);
+            return `
+                <div class="p-1 min-w-[200px] font-sans">
+                    <div class="text-xs font-bold text-sky-400 uppercase tracking-wider">${st.id}</div>
+                    <div class="text-sm font-bold text-white mb-2">${st.name}</div>
+                    <div class="space-y-1 text-xs border-t border-slate-700/80 pt-2">
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Intensitas:</span>
+                            <span class="font-mono font-bold text-white">${st.intensity.toFixed(1)} mm/jam</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Akumulasi:</span>
+                            <span class="font-mono font-bold text-indigo-300">${st.accumulation.toFixed(1)} mm</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Status:</span>
+                            <span class="font-semibold" style="color: ${cat.colorHex}">${cat.label}</span>
+                        </div>
+                        <div class="flex justify-between">
+                            <span class="text-slate-400">Baterai:</span>
+                            <span class="font-mono text-emerald-400">${st.voltage.toFixed(1)} V</span>
+                        </div>
+                    </div>
+                    <button onclick="selectStationFromMap('${st.id}')" class="mt-2.5 w-full py-1.5 px-2 bg-sky-500/20 hover:bg-sky-500/30 border border-sky-500/40 text-sky-300 rounded text-xs font-semibold transition cursor-pointer">
+                        Pantau Pos Ini
+                    </button>
+                </div>
+            `;
+        }
+
+        function initMap() {
+            map = L.map('rain-map', {
+                center: [-7.204128519017273, 109.06235986733353], 
+                zoom: 13,
+                zoomControl: true
+            });
+
+            // Menggunakan OpenStreetMap (100% Gratis tanpa API Key) dengan filter tema gelap
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+                className: 'dark-map-tiles',
+                maxZoom: 19
+            }).addTo(map);
+
+            // Render markers untuk setiap pos
+            Object.values(stations).forEach(st => {
+                const cat = getRainCategory(st.intensity);
+                const marker = L.marker(st.coords, {
+                    icon: createCustomMarkerIcon(cat.colorHex)
+                }).addTo(map);
+
+                marker.bindPopup(generatePopupHTML(st));
+                mapMarkers[st.id] = marker;
+            });
+        }
+
+        function updateMapMarkers() {
+            if (!map) return;
+            Object.values(stations).forEach(st => {
+                const cat = getRainCategory(st.intensity);
+                const marker = mapMarkers[st.id];
+                if (marker) {
+                    marker.setIcon(createCustomMarkerIcon(cat.colorHex));
+                    marker.setPopupContent(generatePopupHTML(st));
+                }
+            });
+        }
+
+        window.selectStationFromMap = function(stationId) {
+            document.getElementById('station-selector').value = stationId;
+            changeActiveStation(stationId);
+            map.closePopup();
+        };
+
+        // ==========================================
+        // 6. UPDATE TAMPILAN UI DASHBOARD & BANNER
+        // ==========================================
+        function updateDashboardUI(triggerFlash = false) {
+            const st = stations[activeStationId];
+            const cat = getRainCategory(st.intensity);
+
+            // 1. Update Kartu Intensitas
+            document.getElementById('metric-intensity').textContent = st.intensity.toFixed(1);
+            const badgeEl = document.getElementById('intensity-badge');
+            badgeEl.textContent = cat.label;
+            badgeEl.className = `px-2.5 py-1 rounded-lg text-xs font-semibold border ${cat.badgeClass}`;
+
+            // 2. Update Kartu Akumulasi & Progress Bar
+            document.getElementById('metric-accumulation').textContent = st.accumulation.toFixed(1);
+            const pct = Math.min((st.accumulation / DANGER_THRESHOLD) * 100, 100);
+            document.getElementById('accumulation-percent').textContent = `${pct.toFixed(1)}%`;
+            
+            const barEl = document.getElementById('accumulation-bar');
+            barEl.style.width = `${pct}%`;
+            if (st.accumulation >= DANGER_THRESHOLD) {
+                barEl.className = 'h-full bg-gradient-to-r from-orange-500 to-rose-500 rounded-full transition-all duration-500';
+            } else if (st.accumulation >= WARNING_THRESHOLD) {
+                barEl.className = 'h-full bg-gradient-to-r from-amber-400 to-orange-500 rounded-full transition-all duration-500';
+            } else {
+                barEl.className = 'h-full bg-gradient-to-r from-sky-400 to-indigo-500 rounded-full transition-all duration-500';
+            }
+
+            // 3. Update Kartu Jungkitan / Tipping Bucket
+            document.getElementById('metric-tips').textContent = st.tips;
+
+            // 4. Update Kartu Perangkat
+            document.getElementById('metric-voltage').textContent = st.voltage.toFixed(1);
+            document.getElementById('metric-signal').textContent = st.signal;
+            document.getElementById('last-updated-time').textContent = st.lastUpdate;
+
+            // 5. Update Banner Peringatan Dini Dinamis
+            updateAlertBanner(st);
+
+            // 6. Efek visual flash saat pulsa masuk
+            if (triggerFlash) {
+                ['card-intensity', 'card-accumulation', 'card-tips'].forEach(id => {
+                    const card = document.getElementById(id);
+                    card.classList.remove('tip-flash');
+                    void card.offsetWidth; // trigger reflow
+                    card.classList.add('tip-flash');
+                });
+            }
+
+            // 7. Sinkronisasi Marker Peta
+            updateMapMarkers();
+        }
+
+        function updateAlertBanner(st) {
+            const banner = document.getElementById('alert-banner');
+            const iconBox = document.getElementById('alert-icon-box');
+            const icon = document.getElementById('alert-icon');
+            const badge = document.getElementById('alert-level-badge');
+            const msg = document.getElementById('alert-message');
+            document.getElementById('alert-station-label').textContent = st.name;
+
+            if (st.accumulation >= DANGER_THRESHOLD || st.intensity > 20.0) {
+                // LEVEL SIAGA / BAHAYA (MERAH)
+                banner.className = 'glass-card rounded-2xl p-4 border-l-4 border-l-rose-500 bg-rose-950/30 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-300';
+                iconBox.className = 'p-2.5 rounded-xl bg-rose-500/20 text-rose-400 shrink-0 animate-pulse';
+                icon.className = 'ph-fill ph-siren text-2xl';
+                badge.className = 'px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-rose-500/25 text-rose-300 border border-rose-500/40';
+                badge.textContent = 'PERINGATAN DINI: LEVEL SIAGA';
+                msg.textContent = `Curah hujan tinggi terdeteksi (${st.accumulation.toFixed(1)} mm / ${st.intensity.toFixed(1)} mm/jam). Waspada potensi genangan air dan kenaikan debit sungai!`;
+            } else if (st.accumulation >= WARNING_THRESHOLD || st.intensity > 10.0) {
+                // LEVEL WASPADA (KUNING/AMBER)
+                banner.className = 'glass-card rounded-2xl p-4 border-l-4 border-l-amber-500 bg-amber-950/25 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-300';
+                iconBox.className = 'p-2.5 rounded-xl bg-amber-500/20 text-amber-400 shrink-0';
+                icon.className = 'ph-fill ph-warning text-2xl';
+                badge.className = 'px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-amber-500/20 text-amber-300 border border-amber-500/30';
+                badge.textContent = 'PERINGATAN DINI: LEVEL WASPADA';
+                msg.textContent = `Akumulasi hujan melewati ambang waspada (${st.accumulation.toFixed(1)} mm). Pemantauan intensif terhadap saluran drainase diaktifkan.`;
+            } else {
+                // LEVEL NORMAL (HIJAU)
+                banner.className = 'glass-card rounded-2xl p-4 border-l-4 border-l-emerald-500 bg-emerald-950/20 flex flex-col sm:flex-row sm:items-center justify-between gap-3 transition-all duration-300';
+                iconBox.className = 'p-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 shrink-0';
+                icon.className = 'ph-fill ph-shield-check text-2xl';
+                badge.className = 'px-2 py-0.5 rounded text-[11px] font-bold uppercase tracking-wider bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
+                badge.textContent = 'STATUS: NORMAL / AMAN';
+                msg.textContent = `Kondisi cuaca terpantau kondusif. Akumulasi dan intensitas curah hujan masih berada di bawah ambang batas waspada (${WARNING_THRESHOLD.toFixed(0)} mm).`;
+            }
+        }
+
+        function changeActiveStation(stationId) {
+            activeStationId = stationId;
+            const st = stations[stationId];
+            
+            // Fokuskan peta ke pos yang dipilih
+            if (map && st) {
+                map.flyTo(st.coords, 14, { duration: 0.8 });
+            }
+
+            // Sesuaikan titik akhir grafik dengan nilai pos aktif
+            if (rainfallChart) {
+                const lastIdx = rainfallChart.data.datasets[0].data.length - 1;
+                rainfallChart.data.datasets[0].data[lastIdx] = st.intensity;
+                rainfallChart.data.datasets[1].data[lastIdx] = st.accumulation;
+                rainfallChart.update();
+            }
+
+            updateDashboardUI(false);
+            showToast(`Beralih pemantauan ke ${st.name}`, 'info');
+        }
+
+        // ==========================================
+        // 7. SIMULASI PULSA TIPPING BUCKET REALTIME
+        // ==========================================
+        function simulateTippingPulse(customTips = null) {
+            const st = stations[activeStationId];
+            
+            // Simulasikan 1 sampai 4 jungkitan bucket dalam satu paket pengiriman
+            const pulseCount = customTips || (Math.floor(Math.random() * 3) + 1);
+            const addedRainMm = +(pulseCount * TIP_MM_RESOLUTION).toFixed(1);
+
+            // Perbarui nilai sensor pos aktif
+            st.tips += pulseCount;
+            st.accumulation = +(st.accumulation + addedRainMm).toFixed(1);
+            
+            // Hitung simulasi intensitas sesaat (mm/jam) berdasarkan frekuensi tip
+            const instantRate = +(pulseCount * 3.6 + (Math.random() * 1.4)).toFixed(1);
+            st.intensity = +((st.intensity * 0.6) + (instantRate * 0.4)).toFixed(1);
+            
+            const now = new Date();
+            const timeFormatted = now.toTimeString().split(' ')[0];
+            const shortTime = timeFormatted.slice(0, 5);
+            st.lastUpdate = timeFormatted;
+
+            // Update Grafik Realtime
+            if (rainfallChart) {
+                const labels = rainfallChart.data.labels;
+                const intensityArr = rainfallChart.data.datasets[0].data;
+                const accumArr = rainfallChart.data.datasets[1].data;
+
+                if (labels[labels.length - 1] === shortTime) {
+                    intensityArr[intensityArr.length - 1] = st.intensity;
+                    accumArr[accumArr.length - 1] = st.accumulation;
+                } else {
+                    labels.push(shortTime);
+                    intensityArr.push(st.intensity);
+                    accumArr.push(st.accumulation);
+
+                    // Batasi maksimal 14 titik di layar agar tetap rapi
+                    if (labels.length > 14) {
+                        labels.shift();
+                        intensityArr.shift();
+                        accumArr.shift();
+                    }
+                }
+                rainfallChart.update();
+            }
+
+            // Tambahkan ke Log Sensor Terbaru
+            sensorLogs.unshift({
+                time: timeFormatted,
+                stationId: st.id,
+                stationName: st.name,
+                tips: pulseCount,
+                addedMm: addedRainMm,
+                totalMm: st.accumulation,
+                intensity: st.intensity
+            });
+
+            if (sensorLogs.length > 50) {
+                sensorLogs.pop();
+            }
+
+            renderLogTable();
+            updateDashboardUI(true);
+            showToast(`+${addedRainMm.toFixed(1)} mm (${pulseCount} tip) diterima dari ${st.id}`, 'success');
+        }
+
+        function toggleAutoSimulation() {
+            const btnIcon = document.getElementById('auto-sim-icon');
+            const btnText = document.getElementById('auto-sim-text');
+            const btn = document.getElementById('btn-auto-sim');
+
+            if (isAutoSimRunning) {
+                clearInterval(autoSimInterval);
+                isAutoSimRunning = false;
+                btnIcon.className = 'ph-fill ph-play text-emerald-400';
+                btnText.textContent = 'Auto Hujan: OFF';
+                btn.classList.remove('border-emerald-500/50', 'bg-emerald-950/30');
+                showToast('Simulasi hujan otomatis dihentikan', 'info');
+            } else {
+                isAutoSimRunning = true;
+                btnIcon.className = 'ph-fill ph-stop text-rose-400';
+                btnText.textContent = 'Auto Hujan: ON';
+                btn.classList.add('border-emerald-500/50', 'bg-emerald-950/30');
+                simulateTippingPulse();
+                autoSimInterval = setInterval(() => {
+                    simulateTippingPulse();
+                }, 3500);
+                showToast('Simulasi hujan otomatis aktif (interval 3.5 detik)', 'success');
+            }
+        }
+
+        // ==========================================
+        // 8. TABEL LOG & EKSPOR CSV
+        // ==========================================
+        function renderLogTable() {
+            const tbody = document.getElementById('sensor-log-tbody');
+            const displayLogs = sensorLogs.slice(0, 10);
+            
+            document.getElementById('log-count-badge').textContent = `Menampilkan ${displayLogs.length} dari ${sensorLogs.length} entri`;
+
+            tbody.innerHTML = displayLogs.map((log, idx) => {
+                const cat = getRainCategory(log.intensity);
+                const isNew = idx === 0 ? 'bg-sky-500/5' : 'hover:bg-slate-800/40';
+                return `
+                    <tr class="${isNew} transition-colors">
+                        <td class="py-3 px-4 font-mono text-xs text-slate-300 whitespace-nowrap">${log.time}</td>
+                        <td class="py-3 px-4 whitespace-nowrap">
+                            <span class="font-semibold text-white">${log.stationId}</span>
+                            <span class="text-slate-400 text-xs block sm:inline sm:ml-1.5">${log.stationName.replace(/^Pos \d+ - /, '')}</span>
+                        </td>
+                        <td class="py-3 px-4 text-center font-mono text-cyan-300 font-semibold whitespace-nowrap">+${log.tips} tip</td>
+                        <td class="py-3 px-4 text-right font-mono text-sky-400 font-semibold whitespace-nowrap">+${log.addedMm.toFixed(1)} mm</td>
+                        <td class="py-3 px-4 text-right font-mono text-white font-bold whitespace-nowrap">${log.totalMm.toFixed(1)} mm</td>
+                        <td class="py-3 px-4 text-center whitespace-nowrap">
+                            <span class="px-2.5 py-1 rounded-md text-[11px] font-semibold border ${cat.badgeClass}">
+                                ${cat.label}
+                            </span>
+                        </td>
+                    </tr>
+                `;
+            }).join('');
+        }
+
+        function exportLogsToCSV() {
+            const headers = ['Waktu (WIB)', 'ID Pos', 'Nama Pos Pantau', 'Jumlah Tip', 'Tambahan (mm)', 'Akumulasi (mm)', 'Intensitas (mm/jam)', 'Kategori'];
+            const rows = sensorLogs.map(log => {
+                const cat = getRainCategory(log.intensity).label;
+                return [
+                    log.time,
+                    log.stationId,
+                    `"${log.stationName}"`,
+                    log.tips,
+                    log.addedMm.toFixed(1),
+                    log.totalMm.toFixed(1),
+                    log.intensity.toFixed(1),
+                    `"${cat}"`
+                ].join(',');
+            });
+
+            const csvContent = 'data:text/csv;charset=utf-8,' + [headers.join(','), ...rows].join('\n');
+            const encodedUri = encodeURI(csvContent);
+            const link = document.createElement('a');
+            const dateStamp = new Date().toISOString().slice(0, 10);
+            
+            link.setAttribute('href', encodedUri);
+            link.setAttribute('download', `log-curah-hujan-${dateStamp}.csv`);
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+
+            showToast('Data log curah hujan berhasil diunduh (CSV)', 'success');
+        }
+
+        // ==========================================
+        // 9. MODAL RESET & TOAST NOTIFICATION
+        // ==========================================
+        function openResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeResetModal() {
+            const modal = document.getElementById('reset-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function confirmResetData() {
+            const st = stations[activeStationId];
+            st.accumulation = 0.0;
+            st.tips = 0;
+            st.intensity = 0.0;
+            st.lastUpdate = new Date().toTimeString().split(' ')[0];
+
+            // Reset titik terakhir grafik
+            if (rainfallChart) {
+                const lastIdx = rainfallChart.data.datasets[0].data.length - 1;
+                rainfallChart.data.datasets[0].data[lastIdx] = 0;
+                rainfallChart.data.datasets[1].data[lastIdx] = 0;
+                rainfallChart.update();
+            }
+
+            closeResetModal();
+            updateDashboardUI(true);
+            showToast(`Akumulasi harian ${st.id} telah di-reset ke 0.0 mm`, 'info');
+        }
+
+        function showToast(message, type = 'info') {
+            const container = document.getElementById('toast-container');
+            const toast = document.createElement('div');
+            
+            const styles = {
+                success: 'border-emerald-500/40 bg-slate-900/95 text-emerald-300',
+                info: 'border-sky-500/40 bg-slate-900/95 text-sky-300',
+                warning: 'border-amber-500/40 bg-slate-900/95 text-amber-300'
+            };
+
+            const icons = {
+                success: 'ph-fill ph-check-circle text-emerald-400',
+                info: 'ph-fill ph-info text-sky-400',
+                warning: 'ph-fill ph-warning-circle text-amber-400'
+            };
+
+            toast.className = `pointer-events-auto flex items-center gap-2.5 px-4 py-3 rounded-xl border shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium transform transition-all duration-300 translate-y-2 opacity-0 ${styles[type] || styles.info}`;
+            toast.innerHTML = `
+                <i class="${icons[type] || icons.info} text-lg shrink-0"></i>
+                <span class="text-slate-100">${message}</span>
+            `;
+
+            container.appendChild(toast);
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-2', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('opacity-0', 'translate-y-2');
+                setTimeout(() => toast.remove(), 300);
+            }, 3200);
+        }
+
+        // ==========================================
+        // 10. INISIALISASI SAAT HALAMAN DIMUAT
+        // ==========================================
+        window.addEventListener('DOMContentLoaded', () => {
+            initChart();
+            initMap();
+            renderLogTable();
+            updateDashboardUI(false);
+        });
+    </script>
+</body>
+</html>
