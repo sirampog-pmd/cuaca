@@ -425,7 +425,7 @@
                 </div>
 
                 <!-- Map Container -->
-                <div id="rain-map" class="w-full h-64 sm:h-72 rounded-xl border border-slate-700/70 overflow-hidden flex-1"></div>
+				<div id="rain-map" class="w-full h-64 min-h-[260px] sm:h-72 rounded-xl border border-slate-700/70 overflow-hidden shrink-0"></div>
 
                 <!-- Legenda Warna Status Peta -->
                 <div class="mt-3 pt-3 border-t border-slate-800/80 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-300">
@@ -836,6 +836,13 @@
                 marker.bindPopup(generatePopupHTML(st));
                 mapMarkers[st.id] = marker;
             });
+			
+			setTimeout(() => map.invalidateSize(), 200);
+            window.addEventListener('resize', () => map.invalidateSize());
+            window.addEventListener('orientationchange', () => {
+                setTimeout(() => map.invalidateSize(), 250);
+            });
+			
         }
 
         function updateMapMarkers() {
